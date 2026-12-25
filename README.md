@@ -48,7 +48,8 @@ Muestra tu munición sobre el ícono. Cuando tenés un target, se abre un panel 
 
 
 ## Gallery
-<img width="151" height="90" alt="sh1" src="https://github.com/user-attachments/assets/6ea25c50-33c4-4843-9ef0-6d7a71354daa" />
-<img width="154" height="87" alt="sh2" src="https://github.com/user-attachments/assets/06e3037b-70fd-426b-8e99-5f95056d5941" />
-<img width="156" height="84" alt="sh3" src="https://github.com/user-attachments/assets/63f02fa2-1b99-46b1-adf3-6343f38c7adb" />
-<img width="601" height="442" alt="sh4" src="https://github.com/user-attachments/assets/1cb844a8-7c48-4ae6-b2fc-f95539796ade" />
+<img width="322" height="74" alt="Captura de pantalla 2026-12-25 130419" src="https://github.com/user-attachments/assets/9fec9d0d-dd9a-4d71-89ad-6d23f6a912b7" />
+<img width="307" height="85" alt="Captura de pantalla 2026-12-25 130403" src="https://github.com/user-attachments/assets/05752163-e4c9-441b-a9ab-10dc3bee65eb" />
+<img width="313" height="99" alt="Captura de pantalla 2026-12-25 130439" src="https://github.com/user-attachments/assets/b5f7d54f-dc25-4aa9-b6b2-20ef9ba0d5e3" />
+<img width="303" height="64" alt="Captura de pantalla 2026-12-25 130452" src="https://github.com/user-attachments/assets/2971c068-f9ad-4b46-b947-9d80b3da821c" />
+<img width="724" height="347" alt="Captura de pantalla 2026-12-25 130541" src="https://github.com/user-attachments/assets/72fe48cc-9541-42b6-bb5b-20d181f3ccff" />
