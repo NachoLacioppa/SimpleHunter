@@ -3,7 +3,12 @@
 ------------------------------------------------------------------------------
 -- CONFIGURATION
 local ADDON_NAME = "SimpleHunter"
-local LOW_AMMO_THRESHOLD = 400
+local DEFAULT_LOW_AMMO = 400
+local MAX_LOW_AMMO = 2000
+local DEFAULT_SCALE = 1
+local MIN_SCALE = 0.5
+local MAX_SCALE = 2
+local DEFAULT_OFFSET_Y = 200
 local UPDATE_INTERVAL = 0.5
 local TARGET_UPDATE_INTERVAL = 0.1
 
@@ -68,7 +73,7 @@ end
 -- MAIN FRAME
 local ammoFrame = CreateFrame("Button", "AmmoCounterFrame", UIParent)
 ammoFrame:SetSize(ICON_SIZE, ICON_SIZE)
-ammoFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 200)
+ammoFrame:SetPoint("CENTER", UIParent, "CENTER", 0, DEFAULT_OFFSET_Y)
 ammoFrame:SetMovable(true)
 ammoFrame:EnableMouse(true)
 ammoFrame:RegisterForDrag("LeftButton")
@@ -206,18 +211,20 @@ ShowBorder(false)
 ------------------------------------------------------------------------------
 -- SAVED POSITION
 
--- SAVE FRAME POSITION
-local function SavePosition()
-    if not AmmoCounterDB then
-        AmmoCounterDB = {}
-    end
+-- STORE FRAME POSITION
+local function StorePosition()
+    AmmoCounterDB = AmmoCounterDB or {}
 
     local point, _, relativePoint, xOfs, yOfs = ammoFrame:GetPoint(1)
     AmmoCounterDB.point = point
     AmmoCounterDB.relativePoint = relativePoint
     AmmoCounterDB.xOfs = xOfs
     AmmoCounterDB.yOfs = yOfs
+end
 
+-- SAVE FRAME POSITION AND TELL THE PLAYER
+local function SavePosition()
+    StorePosition()
     DebugMessage("Position saved.")
 end
 
@@ -234,6 +241,43 @@ local function RestorePosition()
         )
         DebugMessage("Previous position restored.")
     end
+end
+
+-- MOVE THE FRAME BACK TO ITS DEFAULT PLACE. OTHER SETTINGS ARE KEPT.
+local function ResetPosition()
+    ammoFrame:ClearAllPoints()
+    ammoFrame:SetPoint("CENTER", UIParent, "CENTER", 0, DEFAULT_OFFSET_Y / ammoFrame:GetScale())
+    StorePosition()
+    DebugMessage("Position reset.")
+end
+
+------------------------------------------------------------------------------
+-- SAVED SETTINGS
+local lowAmmoThreshold = DEFAULT_LOW_AMMO
+
+-- READ A SAVED NUMBER, KEPT WITHIN ITS LIMITS
+local function ReadNumber(value, default, minValue, maxValue)
+    return math.max(minValue, math.min(maxValue, tonumber(value) or default))
+end
+
+-- LOAD SETTINGS. THE SCALE GOES BEFORE THE POSITION, WHOSE OFFSETS DEPEND ON IT.
+local function LoadSettings()
+    AmmoCounterDB = AmmoCounterDB or {}
+    lowAmmoThreshold = ReadNumber(AmmoCounterDB.lowAmmo, DEFAULT_LOW_AMMO, 0, MAX_LOW_AMMO)
+    ammoFrame:SetScale(ReadNumber(AmmoCounterDB.scale, DEFAULT_SCALE, MIN_SCALE, MAX_SCALE))
+    ammoFrame:SetShown(not AmmoCounterDB.hidden)
+end
+
+-- RESIZE THE WHOLE INTERFACE. ANCHOR OFFSETS ARE MEASURED IN THE FRAME'S OWN
+-- SCALE, SO THEY ARE CONVERTED TO KEEP THE FRAME WHERE THE PLAYER PUT IT.
+local function SetInterfaceScale(scale)
+    local ratio = ammoFrame:GetScale() / scale
+    local point, relativeTo, relativePoint, xOfs, yOfs = ammoFrame:GetPoint(1)
+    ammoFrame:SetScale(scale)
+    ammoFrame:ClearAllPoints()
+    ammoFrame:SetPoint(point, relativeTo or UIParent, relativePoint, xOfs * ratio, yOfs * ratio)
+    StorePosition()
+    AmmoCounterDB.scale = scale
 end
 
 ------------------------------------------------------------------------------
@@ -297,7 +341,7 @@ local function UpdateAmmo()
     ammoIcon:SetTexture(icon)
     ammoCountText:SetText(tostring(ammoCount))
 
-    if ammoCount < LOW_AMMO_THRESHOLD then
+    if ammoCount < lowAmmoThreshold then
         ammoCountText:SetTextColor(1, 0.3, 0.25)
         SetBorderColor(1, 0, 0)
         ShowBorder(true)
@@ -484,10 +528,28 @@ local function FormatDistance(low, high)
     return nil
 end
 
+-- FILL AND SHOW THE TARGET PANEL
+local function DrawTarget(name, zone, distance)
+    local color = ZONE_COLORS[zone or "unknown"]
+    nameText:SetText(name)
+    zoneText:SetText(zone and ZONE_LABELS[zone] or "")
+    zoneText:SetTextColor(color[1], color[2], color[3])
+    distanceText:SetText(distance or "")
+    UpdateZoneBar(zone)
+    ShowTargetPanel(true)
+end
+
+local isMenuOpen = false
+
 -- UPDATE TARGET PANEL
 local function UpdateTarget()
     if not UnitExists("target") then
-        ShowTargetPanel(false)
+        if isMenuOpen then
+            -- SAMPLE TARGET, SO THE FULL SIZE CAN BE SEEN WHILE ADJUSTING IT
+            DrawTarget("Sample target", "ranged", "20-25 yd")
+        else
+            ShowTargetPanel(false)
+        end
         return
     end
 
@@ -500,13 +562,7 @@ local function UpdateTarget()
         return
     end
 
-    local color = ZONE_COLORS[zone or "unknown"]
-    nameText:SetText(UnitName("target") or "?")
-    zoneText:SetText(zone and ZONE_LABELS[zone] or "")
-    zoneText:SetTextColor(color[1], color[2], color[3])
-    distanceText:SetText(distance or "")
-    UpdateZoneBar(zone)
-    ShowTargetPanel(true)
+    DrawTarget(UnitName("target") or "?", zone, distance)
 end
 
 ------------------------------------------------------------------------------
@@ -529,28 +585,212 @@ ammoFrame:SetScript("OnLeave", function()
 end)
 
 ------------------------------------------------------------------------------
+-- SHOW OR HIDE THE ADDON
+local function SetAddonShown(show)
+    AmmoCounterDB = AmmoCounterDB or {}
+    AmmoCounterDB.hidden = not show
+    ammoFrame:SetShown(show)
+    if show then
+        UpdateAmmo()
+        UpdateTarget()
+    end
+    DebugMessage(show and "Enabled." or "Disabled.")
+end
+
+------------------------------------------------------------------------------
+-- OPTIONS MENU
+-- BUILT WITHOUT BLIZZARD TEMPLATES, SO IT DOES NOT DEPEND ON THE CLIENT HAVING THEM
+local MENU_WIDTH = 270
+local MENU_PADDING = 16
+local MENU_ACCENT = ZONE_COLORS.ranged
+
+local menu = CreateFrame("Frame", "SimpleHunterOptionsFrame", UIParent)
+menu:Hide()
+menu:SetSize(MENU_WIDTH, 236)
+menu:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+menu:SetFrameStrata("DIALOG")
+menu:SetClampedToScreen(true)
+menu:SetMovable(true)
+menu:EnableMouse(true)
+menu:RegisterForDrag("LeftButton")
+menu:SetScript("OnDragStart", menu.StartMoving)
+menu:SetScript("OnDragStop", menu.StopMovingOrSizing)
+-- CLOSE WITH ESCAPE
+if UISpecialFrames then
+    table.insert(UISpecialFrames, "SimpleHunterOptionsFrame")
+end
+
+local menuBackground = menu:CreateTexture(nil, "BACKGROUND")
+menuBackground:SetAllPoints(menu)
+menuBackground:SetColorTexture(0.04, 0.04, 0.05, 0.94)
+
+local menuHeader = menu:CreateTexture(nil, "BORDER")
+menuHeader:SetPoint("TOPLEFT", menu, "TOPLEFT", 0, 0)
+menuHeader:SetPoint("TOPRIGHT", menu, "TOPRIGHT", 0, 0)
+menuHeader:SetHeight(30)
+menuHeader:SetColorTexture(1, 1, 1, 0.07)
+
+local function CreateMenuText(parent, size)
+    local text = parent:CreateFontString(nil, "OVERLAY")
+    text:SetFont(FONT, size, "")
+    text:SetTextColor(0.9, 0.9, 0.9)
+    return text
+end
+
+local menuTitle = CreateMenuText(menu, 14)
+menuTitle:SetPoint("LEFT", menuHeader, "LEFT", MENU_PADDING, 0)
+menuTitle:SetText(ADDON_NAME)
+
+local function CreateMenuButton(label, width, height, onClick)
+    local button = CreateFrame("Button", nil, menu)
+    button:SetSize(width, height)
+    local fill = button:CreateTexture(nil, "ARTWORK")
+    fill:SetAllPoints(button)
+    fill:SetColorTexture(1, 1, 1, 0.12)
+    local text = CreateMenuText(button, 12)
+    text:SetPoint("CENTER", button, "CENTER", 0, 0)
+    text:SetText(label)
+    button:SetScript("OnEnter", function() fill:SetColorTexture(1, 1, 1, 0.25) end)
+    button:SetScript("OnLeave", function() fill:SetColorTexture(1, 1, 1, 0.12) end)
+    button:SetScript("OnClick", onClick)
+    return button
+end
+
+-- LABEL AND VALUE ON TOP, SLIDER BELOW. THE MOUSE WHEEL MOVES ONE STEP.
+local function CreateMenuSlider(label, offsetY, minValue, maxValue, step, format, onChange)
+    local title = CreateMenuText(menu, 12)
+    title:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PADDING, offsetY)
+    title:SetText(label)
+    local valueText = CreateMenuText(menu, 12)
+    valueText:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -MENU_PADDING, offsetY)
+
+    local slider = CreateFrame("Slider", nil, menu)
+    slider:SetSize(MENU_WIDTH - 2 * MENU_PADDING, 18)
+    slider:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PADDING, offsetY - 17)
+    slider:SetOrientation("HORIZONTAL")
+    slider:EnableMouse(true)
+
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetPoint("LEFT", slider, "LEFT", 0, 0)
+    track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+    track:SetHeight(4)
+    track:SetColorTexture(1, 1, 1, 0.2)
+
+    local thumb = slider:CreateTexture(nil, "ARTWORK")
+    thumb:SetSize(10, 18)
+    thumb:SetColorTexture(MENU_ACCENT[1], MENU_ACCENT[2], MENU_ACCENT[3], 1)
+    slider:SetThumbTexture(thumb)
+
+    slider:SetMinMaxValues(minValue, maxValue)
+    slider:SetValueStep(step)
+    slider:SetObeyStepOnDrag(true)
+
+    local current
+    slider:SetScript("OnValueChanged", function(_, value)
+        value = math.floor(value / step + 0.5) * step
+        if value ~= current then
+            current = value
+            valueText:SetText(format(value))
+            onChange(value)
+        end
+    end)
+    slider:EnableMouseWheel(true)
+    slider:SetScript("OnMouseWheel", function(self, delta)
+        self:SetValue(math.max(minValue, math.min(maxValue, current + delta * step)))
+    end)
+
+    -- SHOW A VALUE WITHOUT APPLYING IT AGAIN
+    function slider:Display(value)
+        current = value
+        valueText:SetText(format(value))
+        self:SetValue(value)
+    end
+    return slider
+end
+
+local closeButton = CreateMenuButton("X", 20, 20, function() menu:Hide() end)
+closeButton:SetPoint("RIGHT", menuHeader, "RIGHT", -5, 0)
+
+-- SIZE, HANDLED AS A PERCENTAGE
+local scaleSlider = CreateMenuSlider("Interface size", -44, MIN_SCALE * 100, MAX_SCALE * 100, 5, function(value)
+    return value .. "%"
+end, function(value)
+    SetInterfaceScale(value / 100)
+end)
+
+local lowAmmoSlider = CreateMenuSlider("Low ammo alert", -96, 0, MAX_LOW_AMMO, 50, function(value)
+    return value > 0 and "below " .. value or "Off"
+end, function(value)
+    AmmoCounterDB = AmmoCounterDB or {}
+    AmmoCounterDB.lowAmmo = value
+    lowAmmoThreshold = value
+    UpdateAmmo()
+end)
+
+-- SHOW THE ADDON, SAME AS /SH on AND /SH off
+local showCheck = CreateFrame("Button", nil, menu)
+showCheck:SetSize(MENU_WIDTH - 2 * MENU_PADDING, 18)
+showCheck:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PADDING, -150)
+
+local showBox = showCheck:CreateTexture(nil, "ARTWORK")
+showBox:SetSize(16, 16)
+showBox:SetPoint("LEFT", showCheck, "LEFT", 0, 0)
+showBox:SetColorTexture(1, 1, 1, 0.2)
+
+local showMark = showCheck:CreateTexture(nil, "OVERLAY")
+showMark:SetSize(10, 10)
+showMark:SetPoint("CENTER", showBox, "CENTER", 0, 0)
+showMark:SetColorTexture(MENU_ACCENT[1], MENU_ACCENT[2], MENU_ACCENT[3], 1)
+
+local showLabel = CreateMenuText(showCheck, 12)
+showLabel:SetPoint("LEFT", showBox, "RIGHT", 8, 0)
+showLabel:SetText("Show on screen")
+
+local resetButton = CreateMenuButton("Reset position", MENU_WIDTH - 2 * MENU_PADDING, 24, ResetPosition)
+resetButton:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", MENU_PADDING, MENU_PADDING)
+
+-- SHOW THE CURRENT SETTINGS IN THE MENU
+local function RefreshMenu()
+    scaleSlider:Display(math.floor(ammoFrame:GetScale() * 100 + 0.5))
+    lowAmmoSlider:Display(lowAmmoThreshold)
+    showMark:SetShown(ammoFrame:IsShown())
+end
+
+showCheck:SetScript("OnClick", function()
+    SetAddonShown(not ammoFrame:IsShown())
+    RefreshMenu()
+end)
+
+menu:SetScript("OnShow", function()
+    isMenuOpen = true
+    RefreshMenu()
+    UpdateTarget()
+end)
+
+menu:SetScript("OnHide", function(self)
+    self:StopMovingOrSizing()
+    isMenuOpen = false
+    UpdateTarget()
+end)
+
+------------------------------------------------------------------------------
 -- COMMANDS
+local COMMANDS_HELP = "Commands: /SH (options) | /SH on | /SH off | /SH reset"
+
 SLASH_SIMPLEHUNTER1 = "/SH"
 SlashCmdList["SIMPLEHUNTER"] = function(message)
     message = string.lower(message or "")
     message = message:match("^%s*(.-)%s*$")
 
-    if message == "on" then
-        ammoFrame:Show()
-        UpdateAmmo()
-        UpdateTarget()
-        DebugMessage("Enabled.")
-    elseif message == "off" then
-        ammoFrame:Hide()
-        DebugMessage("Disabled.")
+    if message == "" then
+        menu:SetShown(not menu:IsShown())
+    elseif message == "on" or message == "off" then
+        SetAddonShown(message == "on")
+        RefreshMenu()
     elseif message == "reset" then
-        AmmoCounterDB = {}
-        ammoFrame:ClearAllPoints()
-        ammoFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 200)
-        SavePosition()
-        DebugMessage("Position reset.")
+        ResetPosition()
     else
-        DebugMessage("Commands: /SH on | /SH off | /SH reset")
+        DebugMessage(COMMANDS_HELP)
     end
 end
 
@@ -610,12 +850,16 @@ end)
 -- STARTUP
 eventFrame:HookScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
+        LoadSettings()
         RestorePosition()
         LoadRangeItems()
         UpdateAmmo()
         UpdateTarget()
         DebugMessage("SimpleHunter loaded...")
         DebugMessage("Use SHIFT + left click to move the counter.")
-        DebugMessage("Commands: /SH on | /SH off | /SH reset")
+        DebugMessage(COMMANDS_HELP)
+        if AmmoCounterDB.hidden then
+            DebugMessage("The addon is hidden. Use /SH on to show it.")
+        end
     end
 end)

@@ -15,12 +15,14 @@ Shows your ammo count on the ammo icon. When you have a target, a panel opens to
 
 - States only show on targets you can attack.
 - The distance is exact (`12.3 yd`) when the game gives the target's position, which is documented only for group members outdoors. Otherwise it is a bracket such as `10-15 yd`.
-- The count and the icon border turn red when ammo is below 400.
+- The count and the icon border turn red when ammo is below 400 (adjustable in the menu).
 - Move the frame with **Shift + left click** on the icon. The target panel does not block clicks, and it stays hidden when there is no state or distance to show, such as with a friendly NPC.
 
 **Install:** copy the `SimpleHunter` folder into `Interface/AddOns/`, then restart the game or run `/reload`.
 
-**Commands:** `/SH on` | `/SH off` | `/SH reset`
+**Options:** type `/SH` to open the menu. It sets the size of the whole interface (50% to 200%), the ammo count that triggers the low ammo alert (0 turns it off) and whether the addon is shown. Without a target, a sample one is displayed while the menu is open. Settings are saved.
+
+**Commands:** `/SH` opens or closes the menu | `/SH on` | `/SH off` | `/SH reset` moves the frame back to its default position
 
 ## Español
 
@@ -35,12 +37,14 @@ Muestra tu munición sobre el ícono. Cuando tenés un target, se abre un panel 
 
 - Los estados solo aparecen con objetivos que podés atacar.
 - La distancia es exacta (`12.3 yd`) cuando el juego da la posición del target, algo documentado solo para miembros de tu grupo y al aire libre. Si no, es un rango, por ejemplo `10-15 yd`.
-- El contador y el borde del ícono se ponen rojos cuando la munición baja de 400.
+- El contador y el borde del ícono se ponen rojos cuando la munición baja de 400 (se ajusta en el menú).
 - Mové el frame con **Shift + clic izquierdo** sobre el ícono. El panel del target no bloquea los clics, y queda oculto si no hay estado ni distancia para mostrar, por ejemplo con un NPC amistoso.
 
 **Instalación:** copiá la carpeta `SimpleHunter` en `Interface/AddOns/`, y reiniciá el juego o usá `/reload`.
 
-**Comandos:** `/SH on` | `/SH off` | `/SH reset`
+**Opciones:** escribí `/SH` para abrir el menú. Ajusta el tamaño de toda la interfaz (50% a 200%), la cantidad de munición que activa el aviso de munición baja (0 lo apaga) y si el addon se muestra. Si no tenés un target, aparece uno de ejemplo mientras el menú está abierto. Los ajustes se guardan.
+
+**Comandos:** `/SH` abre o cierra el menú | `/SH on` | `/SH off` | `/SH reset` devuelve el frame a su posición inicial
 
 
 ## Gallery
