@@ -4,15 +4,17 @@ Simple addon for Hunters on **WoW Forever** (Interface `16001`).
 
 ## English
 
-Shows your ammo count and, above it, your target's name with a range state.
+Shows your ammo count and, above it, your target's name with a range state and its approximate distance in yards.
 
 | State | Color | Meaning |
 |---|---|---|
-| `ON RANGED` | Green | Auto Shot is in range |
-| `MELEE` | Light blue | You are in melee range |
-| `DEADZONE` | Red | Too far to melee, MELEE to shoot |
+| `ON RANGED` | Green | You can shoot, but not melee |
+| `MELEE` | Light blue | You can melee, but not shoot |
+| `DEADZONE` | Red | Too far to melee, too close to shoot |
 | `OUT OF RANGE` | Gray | Beyond shooting range |
 
+- States only show on targets you can attack.
+- The distance is a bracket such as `10-15 yd`, because the game does not give addons the exact distance to an enemy.
 - The count turns red when ammo is below 400.
 - Move the frame with **Shift + left click**.
 
@@ -22,15 +24,17 @@ Shows your ammo count and, above it, your target's name with a range state.
 
 ## Español
 
-Muestra tu munición y, arriba, el nombre del target con su estado de rango.
+Muestra tu munición y, arriba, el nombre del target con su estado de rango y su distancia aproximada en yardas.
 
 | Estado | Color | Significado |
 |---|---|---|
-| `ON RANGED` | Verde | El Auto Shot está en rango |
-| `MELEE` | Celeste | Estás en rango melee |
+| `ON RANGED` | Verde | Podés disparar, pero no pegar en melee |
+| `MELEE` | Celeste | Podés pegar en melee, pero no disparar |
 | `DEADZONE` | Rojo | Muy lejos para melee, muy cerca para disparar |
 | `OUT OF RANGE` | Gris | Fuera del rango de disparo |
 
+- Los estados solo aparecen con objetivos que podés atacar.
+- La distancia es un rango, por ejemplo `10-15 yd`, porque el juego no les da a los addons la distancia exacta a un enemigo.
 - El contador se pone rojo cuando la munición baja de 400.
 - Mové el frame con **Shift + clic izquierdo**.
 

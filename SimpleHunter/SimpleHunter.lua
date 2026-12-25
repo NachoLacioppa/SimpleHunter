@@ -2,7 +2,6 @@
 
 ------------------------------------------------------------------------------
 -- CONFIGURATION
-local _, ns = ...
 local ADDON_NAME = "SimpleHunter"
 local LOW_AMMO_THRESHOLD = 400
 local UPDATE_INTERVAL = 0.5
@@ -15,6 +14,7 @@ local ZONE_COLORS = {
     deadzone = { 1, 0, 0 },
     melee = { 0.4, 0.8, 1 },
     out = { 0.6, 0.6, 0.6 },
+    unknown = { 1, 1, 1 },
 }
 local ZONE_LABELS = {
     ranged = "ON RANGED",
@@ -24,16 +24,26 @@ local ZONE_LABELS = {
 }
 
 ------------------------------------------------------------------------------
--- REFERENCE SPELLS
-local SPELL_ATTACK = 6603
+-- RANGE CHECKS
 local SPELL_AUTOSHOT = 75
-local MELEE_SPELL_IDS = { SPELL_ATTACK }
-local RANGED_SPELL_IDS = { SPELL_AUTOSHOT }
+local AUTOSHOT_MIN_RANGE = 8
+local AUTOSHOT_MAX_RANGE = 35
+local SWING_MAIN_HAND = 0
+local INTERACT_FOLLOW = 4
+local INTERACT_FOLLOW_RANGE = 28
 
-------------------------------------------------------------------------------
--- FIXED CLIENT BANDS
-local FIXED_MELEE_INDEX = 3
-local FIXED_NEAR_INDEX = 4
+-- ITEMS WITH A KNOWN RANGE. THE PLAYER DOES NOT NEED TO OWN THEM.
+-- THE FIRST ENTRY IS ALSO USED AS THE MELEE CHECK.
+local ITEM_RANGES = {
+    { yards = 5, items = { 8149, 15826, 17117, 22432 } },
+    { yards = 10, items = { 9606, 9618, 17626 } },
+    { yards = 15, items = { 4559 } },
+    { yards = 20, items = { 10645, 4388, 13892 } },
+    { yards = 25, items = { 13289 } },
+    { yards = 30, items = { 835, 7734, 1404 } },
+    { yards = 35, items = { 18904, 1399 } },
+    { yards = 40, items = { 4945, 8348 } },
+}
 
 ------------------------------------------------------------------------------
 -- CHAT MESSAGE
@@ -225,200 +235,124 @@ end
 
 ------------------------------------------------------------------------------
 -- TARGET RANGE
+-- THE CLIENT NEVER GIVES THE EXACT DISTANCE TO AN ENEMY. IT ONLY ANSWERS
+-- "IS THE TARGET WITHIN N YARDS?", SO THE DISTANCE IS SHOWN AS A BRACKET.
 
--- GET SPELL NAME BY ID
-local function GetSpellNameByID(id)
-    local name
-    if C_Spell and C_Spell.GetSpellName then
-        name = C_Spell.GetSpellName(id)
-    elseif GetSpellInfo then
-        name = GetSpellInfo(id)
-        if type(name) == "table" then
-            name = name.name
-        end
-    end
-    return name
-end
-
--- CHECK SPELL RANGE BY NAME
-local function SpellRange(name, unit)
-    if not name or type(IsSpellInRange) ~= "function" then
+-- CALL A CLIENT CHECK: true, false, OR nil WHEN IT GIVES NO USABLE ANSWER
+local function Ask(func, ...)
+    if type(func) ~= "function" then
         return nil
     end
-    local result = IsSpellInRange(name, unit)
-    if result == true or result == 1 then
-        return 1
-    elseif result == false or result == 0 then
-        return 0
-    end
-    return nil
-end
-
-local actionSlots
-local MELEE_NAMES, RANGED_NAMES
-
--- BUILD SPELL NAME SETS
-local function BuildNameSets()
-    MELEE_NAMES, RANGED_NAMES = {}, {}
-    for _, id in ipairs(MELEE_SPELL_IDS) do
-        local name = GetSpellNameByID(id)
-        if name then
-            MELEE_NAMES[name] = true
-        end
-    end
-    for _, id in ipairs(RANGED_SPELL_IDS) do
-        local name = GetSpellNameByID(id)
-        if name then
-            RANGED_NAMES[name] = true
-        end
-    end
-end
-
--- SCAN ACTION BARS AND SPELLBOOK
-local function ScanActionSlots()
-    actionSlots = { melee = {}, ranged = {}, bookMelee = {}, bookRanged = {} }
-
-    if not MELEE_NAMES then
-        BuildNameSets()
-    end
-
-    if type(GetActionInfo) == "function" then
-        for slot = 1, 120 do
-            if not HasAction or HasAction(slot) then
-                local actionType, id = GetActionInfo(slot)
-
-                if type(IsAttackAction) == "function" and IsAttackAction(slot) then
-                    table.insert(actionSlots.melee, slot)
-                elseif actionType == "spell" and id then
-                    local name = GetSpellNameByID(id)
-                    if name and MELEE_NAMES[name] then
-                        table.insert(actionSlots.melee, slot)
-                    elseif name and RANGED_NAMES[name] then
-                        table.insert(actionSlots.ranged, slot)
-                    end
-                end
-            end
-        end
-    end
-
-    local getBookName = GetSpellBookItemName or GetSpellName
-    if getBookName then
-        for index = 1, 300 do
-            local name = getBookName(index, "spell")
-            if not name then
-                break
-            end
-            if MELEE_NAMES[name] then
-                table.insert(actionSlots.bookMelee, index)
-            elseif RANGED_NAMES[name] then
-                table.insert(actionSlots.bookRanged, index)
-            end
-        end
-    end
-end
-
--- CHECK SPELLBOOK SPELL RANGE BY INDEX
-local function BookRange(index, unit)
-    if type(IsSpellInRange) ~= "function" then
-        return nil
-    end
-    local ok, result = pcall(IsSpellInRange, index, "spell", unit)
-    if not ok then
+    local ok, result = pcall(func, ...)
+    if not ok or (type(issecretvalue) == "function" and issecretvalue(result)) then
         return nil
     end
     if result == true or result == 1 then
-        return 1
+        return true
     elseif result == false or result == 0 then
-        return 0
-    end
-    return nil
-end
-
--- CHECK ACTION BAR BUTTON RANGE
-local function ActionRange(slot, unit)
-    if not slot or type(IsActionInRange) ~= "function" then
-        return nil
-    end
-    local result = IsActionInRange(slot, unit)
-    if result == true or result == 1 then
-        return 1
-    elseif result == false or result == 0 then
-        return 0
-    end
-    return nil
-end
-
--- CHECK AUTO ATTACK RANGE (MELEE OR RANGED)
-local function AutoAttackRange(kind, unit)
-    if not actionSlots then
-        ScanActionSlots()
-    end
-
-    local slots, book, names
-    if kind == "melee" then
-        slots, book = actionSlots.melee, actionSlots.bookMelee
-        names = MELEE_SPELL_IDS
-    else
-        slots, book = actionSlots.ranged, actionSlots.bookRanged
-        names = RANGED_SPELL_IDS
-    end
-
-    local anyOutOfRange = false
-    local function Check(result)
-        if result == 1 then
-            return true
-        elseif result == 0 then
-            anyOutOfRange = true
-        end
         return false
     end
+    return nil
+end
 
-    for _, slot in ipairs(slots) do
-        if Check(ActionRange(slot, unit)) then
-            return 1
+-- CHECK ITEM RANGE, USING THE FIRST ITEM THAT ANSWERS
+local function WithinItemRange(itemIDs)
+    local isItemInRange = C_Item and C_Item.IsItemInRange or IsItemInRange
+    for _, itemID in ipairs(itemIDs) do
+        local result = Ask(isItemInRange, itemID, "target")
+        if result ~= nil then
+            return result
         end
-    end
-    for _, index in ipairs(book) do
-        if Check(BookRange(index, unit)) then
-            return 1
-        end
-    end
-    for _, id in ipairs(names) do
-        if Check(SpellRange(GetSpellNameByID(id), unit)) then
-            return 1
-        end
-    end
-
-    if anyOutOfRange then
-        return 0
     end
     return nil
 end
 
--- GET TARGET RANGE STATE
-local function GetRangeZone(unit)
-    local rangedRange = AutoAttackRange("ranged", unit)
-    local meleeRange = AutoAttackRange("melee", unit)
-
-    if rangedRange == 1 then
-        return "ranged"
+-- ITEM CHECKS ONLY ANSWER ONCE THE ITEM DATA IS LOADED
+local function LoadRangeItems()
+    if C_Item and C_Item.RequestLoadItemDataByID then
+        for _, check in ipairs(ITEM_RANGES) do
+            for _, itemID in ipairs(check.items) do
+                pcall(C_Item.RequestLoadItemDataByID, itemID)
+            end
+        end
     end
+end
 
-    if rangedRange == nil and meleeRange == nil then
+-- GET AUTO SHOT MINIMUM AND MAXIMUM RANGE
+local function GetAutoShotRange()
+    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(SPELL_AUTOSHOT)
+    local minRange = info and info.minRange or 0
+    local maxRange = info and info.maxRange or 0
+    return minRange > 0 and minRange or AUTOSHOT_MIN_RANGE, maxRange > 0 and maxRange or AUTOSHOT_MAX_RANGE
+end
+
+local lastSwingTime, lastSwingLength
+
+-- CHECK IF THE TARGET CAN BE HIT IN MELEE
+local function CanMelee()
+    local result = Ask(C_SwingTimer and C_SwingTimer.IsTargetWithinSwingRange, SWING_MAIN_HAND)
+    if result == nil then
+        result = WithinItemRange(ITEM_RANGES[1].items)
+    end
+    if result == nil then
+        -- LAST RESORT: A MELEE SWING LANDED A MOMENT AGO
+        result = lastSwingTime ~= nil and GetTime() - lastSwingTime < lastSwingLength + 0.5
+    end
+    return result
+end
+
+-- GET TARGET RANGE STATE AND DISTANCE BRACKET (nil WHEN UNKNOWN)
+local function GetTargetRange()
+    if not Ask(UnitCanAttack, "player", "target") or Ask(UnitIsDead, "target") then
         return nil
     end
 
-    local checkDistance = type(CheckInteractDistance) == "function"
+    local canShoot = Ask(C_Spell and C_Spell.IsSpellInRange, SPELL_AUTOSHOT, "target")
+    local isNear = Ask(CheckInteractDistance, "target", INTERACT_FOLLOW)
+    local autoShotMin, autoShotMax = GetAutoShotRange()
 
-    if meleeRange == 1 or (checkDistance and CheckInteractDistance(unit, FIXED_MELEE_INDEX)) then
-        return "melee"
+    local low, high = 0, nil
+    local function Within(yards, result)
+        if result == true then
+            high = math.min(high or yards, yards)
+        elseif result == false then
+            low = math.max(low, yards)
+        end
     end
 
-    if checkDistance and CheckInteractDistance(unit, FIXED_NEAR_INDEX) then
-        return "deadzone"
+    for _, check in ipairs(ITEM_RANGES) do
+        Within(check.yards, WithinItemRange(check.items))
+    end
+    Within(INTERACT_FOLLOW_RANGE, isNear)
+
+    local zone
+    if canShoot then
+        zone = "ranged"
+        Within(autoShotMin, false)
+        Within(autoShotMax, true)
+    elseif canShoot == false and isNear == false then
+        zone = "out"
+        Within(autoShotMax, false)
+    elseif canShoot == false and isNear then
+        zone = CanMelee() and "melee" or "deadzone"
+        Within(autoShotMin, true)
     end
 
-    return "out"
+    -- THE CHECKS DISAGREE: SHOW NO DISTANCE RATHER THAN A WRONG ONE
+    if high and low >= high then
+        return zone
+    end
+    return zone, low, high
+end
+
+-- DISTANCE BRACKET AS TEXT
+local function FormatDistance(low, high)
+    if high then
+        return low .. "-" .. high .. " yd"
+    elseif low and low > 0 then
+        return low .. "+ yd"
+    end
+    return nil
 end
 
 -- UPDATE TARGET TEXT
@@ -430,17 +364,20 @@ local function UpdateTarget()
 
     CenterTargetText()
 
-    local name = UnitName("target") or "?"
-    local zone = GetRangeZone("target")
+    local text = UnitName("target") or "?"
+    local zone, low, high = GetTargetRange()
+    local distance = FormatDistance(low, high)
+    local color = ZONE_COLORS[zone or "unknown"]
 
     if zone then
-        local color = ZONE_COLORS[zone]
-        targetText:SetTextColor(color[1], color[2], color[3])
-        targetText:SetText(name .. "\n" .. ZONE_LABELS[zone])
-    else
-        targetText:SetTextColor(1, 1, 1)
-        targetText:SetText(name)
+        text = text .. "\n" .. ZONE_LABELS[zone]
     end
+    if distance then
+        text = text .. "\n" .. distance
+    end
+
+    targetText:SetTextColor(color[1], color[2], color[3])
+    targetText:SetText(text)
 end
 
 ------------------------------------------------------------------------------
@@ -463,12 +400,6 @@ ammoFrame:SetScript("OnLeave", function()
 end)
 
 ------------------------------------------------------------------------------
--- SHARED WITH DEBUG.LUA
-ns.DebugMessage = DebugMessage
-ns.GetSpellNameByID = GetSpellNameByID
-ns.GetRangeZone = GetRangeZone
-
-------------------------------------------------------------------------------
 -- COMMANDS
 SLASH_SIMPLEHUNTER1 = "/SH"
 SlashCmdList["SIMPLEHUNTER"] = function(message)
@@ -489,10 +420,8 @@ SlashCmdList["SIMPLEHUNTER"] = function(message)
         ammoFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 200)
         SavePosition()
         DebugMessage("Position reset.")
-    elseif message == "debug" or message:match("^debug%s") then
-        ns.RunDebug(message:match("^debug%s*(.*)$"))
     else
-        DebugMessage("Commands: /SH on | /SH off | /SH reset | /SH debug")
+        DebugMessage("Commands: /SH on | /SH off | /SH reset")
     end
 end
 
@@ -502,28 +431,28 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
-eventFrame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
 eventFrame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 eventFrame:RegisterEvent("BAG_UPDATE")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
+pcall(eventFrame.RegisterEvent, eventFrame, "PLAYER_SWING")
 
-eventFrame:SetScript("OnEvent", function(self, event, unit)
+eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "PLAYER_TARGET_CHANGED" then
+        lastSwingTime = nil
         UpdateTarget()
         return
     end
 
-    if event == "PLAYER_ENTERING_WORLD" then
-        actionSlots = nil
-    end
-
-    if event == "ACTIONBAR_SLOT_CHANGED" then
-        actionSlots = nil
+    if event == "PLAYER_SWING" then
+        local isSecret = type(issecretvalue) == "function" and (issecretvalue(arg1) or issecretvalue(arg2))
+        if not isSecret and arg2 == SWING_MAIN_HAND and type(arg1) == "number" then
+            lastSwingTime, lastSwingLength = GetTime(), arg1
+        end
         return
     end
 
-    if event == "UNIT_INVENTORY_CHANGED" and unit and unit ~= "player" then
+    if event == "UNIT_INVENTORY_CHANGED" and arg1 and arg1 ~= "player" then
         return
     end
 
@@ -553,10 +482,11 @@ end)
 eventFrame:HookScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
         RestorePosition()
+        LoadRangeItems()
         UpdateAmmo()
         UpdateTarget()
         DebugMessage("SimpleHunter loaded...")
         DebugMessage("Use SHIFT + left click to move the counter.")
-        DebugMessage("Commands: /SH on | /SH off | /SH reset | /SH debug")
+        DebugMessage("Commands: /SH on | /SH off | /SH reset")
     end
 end)

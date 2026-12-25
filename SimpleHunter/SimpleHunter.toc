@@ -6,4 +6,3 @@
 ## SavedVariables: AmmoCounterDB
 
 SimpleHunter.lua
-Debug.lua
