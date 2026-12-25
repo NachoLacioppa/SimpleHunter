@@ -2,6 +2,7 @@
 
 ------------------------------------------------------------------------------
 -- CONFIGURATION
+local _, ns = ...
 local ADDON_NAME = "SimpleHunter"
 local LOW_AMMO_THRESHOLD = 400
 local UPDATE_INTERVAL = 0.5
@@ -462,6 +463,12 @@ ammoFrame:SetScript("OnLeave", function()
 end)
 
 ------------------------------------------------------------------------------
+-- SHARED WITH DEBUG.LUA
+ns.DebugMessage = DebugMessage
+ns.GetSpellNameByID = GetSpellNameByID
+ns.GetRangeZone = GetRangeZone
+
+------------------------------------------------------------------------------
 -- COMMANDS
 SLASH_SIMPLEHUNTER1 = "/SH"
 SlashCmdList["SIMPLEHUNTER"] = function(message)
@@ -482,8 +489,10 @@ SlashCmdList["SIMPLEHUNTER"] = function(message)
         ammoFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 200)
         SavePosition()
         DebugMessage("Position reset.")
+    elseif message == "debug" or message:match("^debug%s") then
+        ns.RunDebug(message:match("^debug%s*(.*)$"))
     else
-        DebugMessage("Commands: /SH on | /SH off | /SH reset")
+        DebugMessage("Commands: /SH on | /SH off | /SH reset | /SH debug")
     end
 end
 
@@ -548,6 +557,6 @@ eventFrame:HookScript("OnEvent", function(self, event)
         UpdateTarget()
         DebugMessage("SimpleHunter loaded...")
         DebugMessage("Use SHIFT + left click to move the counter.")
-        DebugMessage("Commands: /SH on | /SH off | /SH reset")
+        DebugMessage("Commands: /SH on | /SH off | /SH reset | /SH debug")
     end
 end)
