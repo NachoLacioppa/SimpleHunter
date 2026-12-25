@@ -8,12 +8,22 @@ local UPDATE_INTERVAL = 0.5
 local TARGET_UPDATE_INTERVAL = 0.1
 
 ------------------------------------------------------------------------------
+-- LAYOUT
+local FONT = "Fonts\\FRIZQT__.TTF"
+local ICON_SIZE = 42
+local PANEL_WIDTH = 176
+local PANEL_GAP = 7
+local PADDING = 4
+local SEGMENT_HEIGHT = 5
+local SEGMENT_GAP = 2
+
+------------------------------------------------------------------------------
 -- STATE COLORS AND LABELS
 local ZONE_COLORS = {
-    ranged = { 0, 1, 0 },
-    deadzone = { 1, 0, 0 },
+    ranged = { 0.25, 0.9, 0.35 },
+    deadzone = { 1, 0.25, 0.2 },
     melee = { 0.4, 0.8, 1 },
-    out = { 0.6, 0.6, 0.6 },
+    out = { 0.65, 0.65, 0.65 },
     unknown = { 1, 1, 1 },
 }
 local ZONE_LABELS = {
@@ -22,6 +32,8 @@ local ZONE_LABELS = {
     melee = "MELEE",
     out = "OUT OF RANGE",
 }
+-- ZONES IN THE ORDER THEY ARE CROSSED WHEN WALKING AWAY FROM THE TARGET
+local ZONE_ORDER = { "melee", "deadzone", "ranged", "out" }
 
 ------------------------------------------------------------------------------
 -- RANGE CHECKS
@@ -54,60 +66,115 @@ end
 ------------------------------------------------------------------------------
 -- MAIN FRAME
 local ammoFrame = CreateFrame("Button", "AmmoCounterFrame", UIParent)
-ammoFrame:SetSize(38, 38)
+ammoFrame:SetSize(ICON_SIZE, ICON_SIZE)
 ammoFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 200)
 ammoFrame:SetMovable(true)
 ammoFrame:EnableMouse(true)
 ammoFrame:RegisterForDrag("LeftButton")
 ammoFrame:SetClampedToScreen(true)
+-- KEEP ROOM ON SCREEN FOR THE TARGET PANEL AT THE RIGHT OF THE ICON
+ammoFrame:SetClampRectInsets(-PADDING, PANEL_GAP + PANEL_WIDTH + PADDING, PADDING, -PADDING)
+
+------------------------------------------------------------------------------
+-- BACKGROUND
+local background = ammoFrame:CreateTexture(nil, "BACKGROUND")
+background:SetColorTexture(0.04, 0.04, 0.05, 0.75)
 
 ------------------------------------------------------------------------------
 -- ICON
 local ammoIcon = ammoFrame:CreateTexture(nil, "ARTWORK")
 ammoIcon:SetAllPoints(ammoFrame)
+ammoIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 ammoIcon:SetTexture("Interface/Icons/INV_Misc_QuestionMark")
 
 ------------------------------------------------------------------------------
--- COUNTER
+-- COUNTER, OVER THE BOTTOM OF THE ICON
 local ammoCountText = ammoFrame:CreateFontString(nil, "OVERLAY")
-ammoCountText:SetFont("Fonts\\FRIZQT__.TTF", 20, "OUTLINE")
-ammoCountText:SetPoint("LEFT", ammoFrame, "RIGHT", 6, 0)
+ammoCountText:SetFont(FONT, 15, "OUTLINE")
+ammoCountText:SetPoint("BOTTOM", ammoFrame, "BOTTOM", 0, 3)
 ammoCountText:SetText("...")
 
 ------------------------------------------------------------------------------
--- TARGET TEXT
-local targetText = ammoFrame:CreateFontString(nil, "OVERLAY")
-targetText:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
-targetText:SetPoint("BOTTOM", ammoFrame, "TOP", 0, 6)
-targetText:SetJustifyH("CENTER")
-targetText:SetText("")
+-- TARGET PANEL: NAME, STATE AND DISTANCE, ZONE BAR
+local targetPanel = CreateFrame("Frame", nil, ammoFrame)
+targetPanel:SetSize(PANEL_WIDTH, ICON_SIZE)
+targetPanel:SetPoint("LEFT", ammoFrame, "RIGHT", PANEL_GAP, 0)
 
--- CENTER TARGET TEXT OVER ICON AND COUNTER
-local function CenterTargetText()
-    local countWidth = ammoCountText:GetStringWidth() or 0
-    targetText:ClearAllPoints()
-    targetText:SetPoint("BOTTOM", ammoFrame, "TOP", (6 + countWidth) / 2, 6)
+local nameText = targetPanel:CreateFontString(nil, "OVERLAY")
+nameText:SetFont(FONT, 11, "OUTLINE")
+nameText:SetPoint("TOPLEFT", targetPanel, "TOPLEFT", 0, 0)
+nameText:SetWidth(PANEL_WIDTH)
+nameText:SetJustifyH("LEFT")
+nameText:SetWordWrap(false)
+nameText:SetTextColor(0.9, 0.9, 0.9)
+
+local zoneText = targetPanel:CreateFontString(nil, "OVERLAY")
+zoneText:SetFont(FONT, 15, "OUTLINE")
+zoneText:SetPoint("BOTTOMLEFT", targetPanel, "BOTTOMLEFT", 0, SEGMENT_HEIGHT + 4)
+
+local distanceText = targetPanel:CreateFontString(nil, "OVERLAY")
+distanceText:SetFont(FONT, 13, "OUTLINE")
+distanceText:SetPoint("BOTTOMRIGHT", targetPanel, "BOTTOMRIGHT", 0, SEGMENT_HEIGHT + 4)
+
+local zoneSegments = {}
+local segmentWidth = (PANEL_WIDTH - SEGMENT_GAP * (#ZONE_ORDER - 1)) / #ZONE_ORDER
+for index, zone in ipairs(ZONE_ORDER) do
+    local segment = targetPanel:CreateTexture(nil, "ARTWORK")
+    segment:SetSize(segmentWidth, SEGMENT_HEIGHT)
+    segment:SetPoint("BOTTOMLEFT", targetPanel, "BOTTOMLEFT", (index - 1) * (segmentWidth + SEGMENT_GAP), 0)
+    zoneSegments[zone] = segment
 end
 
-CenterTargetText()
+-- LIGHT THE CURRENT ZONE. THE BAR IS HIDDEN WHEN THERE IS NO STATE.
+local function UpdateZoneBar(currentZone)
+    for zone, segment in pairs(zoneSegments) do
+        local color = ZONE_COLORS[zone]
+        if zone == currentZone then
+            segment:SetColorTexture(color[1], color[2], color[3], 1)
+        else
+            segment:SetColorTexture(color[1], color[2], color[3], 0.2)
+        end
+        if currentZone then
+            segment:Show()
+        else
+            segment:Hide()
+        end
+    end
+end
+
+-- SHOW OR HIDE THE PANEL. THE BACKGROUND SHRINKS TO THE ICON WITHOUT IT.
+local function ShowTargetPanel(show)
+    background:ClearAllPoints()
+    background:SetPoint("TOPLEFT", ammoFrame, "TOPLEFT", -PADDING, PADDING)
+    if show then
+        background:SetPoint("BOTTOMRIGHT", targetPanel, "BOTTOMRIGHT", PADDING, -PADDING)
+        targetPanel:Show()
+    else
+        background:SetPoint("BOTTOMRIGHT", ammoFrame, "BOTTOMRIGHT", PADDING, -PADDING)
+        targetPanel:Hide()
+    end
+end
+
+ShowTargetPanel(false)
 
 ------------------------------------------------------------------------------
 -- ALERT BORDER
 local border = {}
 
--- CREATE BORDER TEXTURE
-local function CreateBorderTexture(point, relativePoint, x, y, width, height)
+-- CREATE A BORDER SIDE BETWEEN TWO CORNERS, SO IT FOLLOWS THE ICON SIZE
+local function CreateBorderTexture(fromPoint, toPoint, setThickness)
     local texture = ammoFrame:CreateTexture(nil, "OVERLAY")
-    texture:SetPoint(point, ammoFrame, relativePoint, x, y)
-    texture:SetSize(width, height)
+    texture:SetPoint(fromPoint, ammoFrame, fromPoint, 0, 0)
+    texture:SetPoint(toPoint, ammoFrame, toPoint, 0, 0)
+    texture[setThickness](texture, 2)
     texture:SetColorTexture(1, 0, 0, 1)
     return texture
 end
 
-border.top = CreateBorderTexture("TOPLEFT", "TOPLEFT", 0, 0, 28, 2)
-border.bottom = CreateBorderTexture("BOTTOMLEFT", "BOTTOMLEFT", 0, 0, 28, 2)
-border.left = CreateBorderTexture("TOPLEFT", "TOPLEFT", 0, 0, 2, 28)
-border.right = CreateBorderTexture("TOPRIGHT", "TOPRIGHT", 0, 0, 2, 28)
+border.top = CreateBorderTexture("TOPLEFT", "TOPRIGHT", "SetHeight")
+border.bottom = CreateBorderTexture("BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight")
+border.left = CreateBorderTexture("TOPLEFT", "BOTTOMLEFT", "SetWidth")
+border.right = CreateBorderTexture("TOPRIGHT", "BOTTOMRIGHT", "SetWidth")
 
 -- SET BORDER COLOR
 local function SetBorderColor(r, g, b)
@@ -187,7 +254,7 @@ local ammoSlotID
 local function UpdateAmmo()
     if not ammoSlotID then
         if type(GetInventorySlotInfo) ~= "function" then
-            ammoCountText:SetText("API unavailable")
+            ammoCountText:SetText("ERR")
             SetBorderColor(1, 0.5, 0)
             ShowBorder(true)
             DebugMessage("ERROR: GetInventorySlotInfo is not available.")
@@ -198,7 +265,7 @@ local function UpdateAmmo()
     end
 
     if not ammoSlotID then
-        ammoCountText:SetText("No slot")
+        ammoCountText:SetText("ERR")
         ammoIcon:SetTexture("Interface/Icons/INV_Misc_QuestionMark")
         SetBorderColor(1, 0.5, 0)
         ShowBorder(true)
@@ -211,7 +278,7 @@ local function UpdateAmmo()
 
     if not icon then
         ammoIcon:SetTexture("Interface/Icons/INV_Misc_QuestionMark")
-        ammoCountText:SetText("No ammo")
+        ammoCountText:SetText("0")
         ammoCountText:SetTextColor(1, 0.5, 0)
         SetBorderColor(1, 0.5, 0)
         ShowBorder(true)
@@ -410,30 +477,29 @@ local function FormatDistance(low, high)
     return nil
 end
 
--- UPDATE TARGET TEXT
+-- UPDATE TARGET PANEL
 local function UpdateTarget()
     if not UnitExists("target") then
-        targetText:SetText("")
+        ShowTargetPanel(false)
         return
     end
 
-    CenterTargetText()
-
-    local text = UnitName("target") or "?"
     local zone, low, high = GetTargetRange()
     local exact = GetExactDistance()
     local distance = exact and ("%.1f yd"):format(exact) or FormatDistance(low, high)
+    -- NOTHING USEFUL TO SHOW, SUCH AS A FRIENDLY NPC OR A DEAD TARGET
+    if not zone and not distance then
+        ShowTargetPanel(false)
+        return
+    end
+
     local color = ZONE_COLORS[zone or "unknown"]
-
-    if zone then
-        text = text .. "\n" .. ZONE_LABELS[zone]
-    end
-    if distance then
-        text = text .. "\n" .. distance
-    end
-
-    targetText:SetTextColor(color[1], color[2], color[3])
-    targetText:SetText(text)
+    nameText:SetText(UnitName("target") or "?")
+    zoneText:SetText(zone and ZONE_LABELS[zone] or "")
+    zoneText:SetTextColor(color[1], color[2], color[3])
+    distanceText:SetText(distance or "")
+    UpdateZoneBar(zone)
+    ShowTargetPanel(true)
 end
 
 ------------------------------------------------------------------------------

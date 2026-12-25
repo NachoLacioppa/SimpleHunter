@@ -4,7 +4,7 @@ Simple addon for Hunters on **WoW Forever** (Interface `16001`).
 
 ## English
 
-Shows your ammo count and, above it, your target's name with a range state and its approximate distance in yards.
+Shows your ammo count on the ammo icon. When you have a target, a panel opens to its right with the target's name, a range state, its approximate distance in yards and a bar that lights up the current zone (melee, dead zone, ranged, out of range).
 
 | State | Color | Meaning |
 |---|---|---|
@@ -15,8 +15,8 @@ Shows your ammo count and, above it, your target's name with a range state and i
 
 - States only show on targets you can attack.
 - The distance is exact (`12.3 yd`) when the game gives the target's position, which is documented only for group members outdoors. Otherwise it is a bracket such as `10-15 yd`.
-- The count turns red when ammo is below 400.
-- Move the frame with **Shift + left click**.
+- The count and the icon border turn red when ammo is below 400.
+- Move the frame with **Shift + left click** on the icon. The target panel does not block clicks, and it stays hidden when there is no state or distance to show, such as with a friendly NPC.
 
 **Install:** copy the `SimpleHunter` folder into `Interface/AddOns/`, then restart the game or run `/reload`.
 
@@ -24,7 +24,7 @@ Shows your ammo count and, above it, your target's name with a range state and i
 
 ## Español
 
-Muestra tu munición y, arriba, el nombre del target con su estado de rango y su distancia aproximada en yardas.
+Muestra tu munición sobre el ícono. Cuando tenés un target, se abre un panel a la derecha con su nombre, el estado de rango, la distancia aproximada en yardas y una barra que ilumina la zona actual (melee, deadzone, a distancia, fuera de rango).
 
 | Estado | Color | Significado |
 |---|---|---|
@@ -35,8 +35,8 @@ Muestra tu munición y, arriba, el nombre del target con su estado de rango y su
 
 - Los estados solo aparecen con objetivos que podés atacar.
 - La distancia es exacta (`12.3 yd`) cuando el juego da la posición del target, algo documentado solo para miembros de tu grupo y al aire libre. Si no, es un rango, por ejemplo `10-15 yd`.
-- El contador se pone rojo cuando la munición baja de 400.
-- Mové el frame con **Shift + clic izquierdo**.
+- El contador y el borde del ícono se ponen rojos cuando la munición baja de 400.
+- Mové el frame con **Shift + clic izquierdo** sobre el ícono. El panel del target no bloquea los clics, y queda oculto si no hay estado ni distancia para mostrar, por ejemplo con un NPC amistoso.
 
 **Instalación:** copiá la carpeta `SimpleHunter` en `Interface/AddOns/`, y reiniciá el juego o usá `/reload`.
 
