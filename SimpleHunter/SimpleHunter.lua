@@ -600,13 +600,14 @@ end
 ------------------------------------------------------------------------------
 -- OPTIONS MENU
 -- BUILT WITHOUT BLIZZARD TEMPLATES, SO IT DOES NOT DEPEND ON THE CLIENT HAVING THEM
-local MENU_WIDTH = 270
+local OPTIONS_WIDTH = 270
+local INFO_WIDTH = 290
 local MENU_PADDING = 16
 local MENU_ACCENT = ZONE_COLORS.ranged
 
 local menu = CreateFrame("Frame", "SimpleHunterOptionsFrame", UIParent)
 menu:Hide()
-menu:SetSize(MENU_WIDTH, 236)
+menu:SetSize(OPTIONS_WIDTH + INFO_WIDTH, 236)
 menu:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 menu:SetFrameStrata("DIALOG")
 menu:SetClampedToScreen(true)
@@ -662,10 +663,10 @@ local function CreateMenuSlider(label, offsetY, minValue, maxValue, step, format
     title:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PADDING, offsetY)
     title:SetText(label)
     local valueText = CreateMenuText(menu, 12)
-    valueText:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -MENU_PADDING, offsetY)
+    valueText:SetPoint("TOPRIGHT", menu, "TOPLEFT", OPTIONS_WIDTH - MENU_PADDING, offsetY)
 
     local slider = CreateFrame("Slider", nil, menu)
-    slider:SetSize(MENU_WIDTH - 2 * MENU_PADDING, 18)
+    slider:SetSize(OPTIONS_WIDTH - 2 * MENU_PADDING, 18)
     slider:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PADDING, offsetY - 17)
     slider:SetOrientation("HORIZONTAL")
     slider:EnableMouse(true)
@@ -729,7 +730,7 @@ end)
 
 -- SHOW THE ADDON, SAME AS /SH on AND /SH off
 local showCheck = CreateFrame("Button", nil, menu)
-showCheck:SetSize(MENU_WIDTH - 2 * MENU_PADDING, 18)
+showCheck:SetSize(OPTIONS_WIDTH - 2 * MENU_PADDING, 18)
 showCheck:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PADDING, -150)
 
 local showBox = showCheck:CreateTexture(nil, "ARTWORK")
@@ -746,8 +747,51 @@ local showLabel = CreateMenuText(showCheck, 12)
 showLabel:SetPoint("LEFT", showBox, "RIGHT", 8, 0)
 showLabel:SetText("Show on screen")
 
-local resetButton = CreateMenuButton("Reset position", MENU_WIDTH - 2 * MENU_PADDING, 24, ResetPosition)
+local resetButton = CreateMenuButton("Reset position", OPTIONS_WIDTH - 2 * MENU_PADDING, 24, ResetPosition)
 resetButton:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", MENU_PADDING, MENU_PADDING)
+
+------------------------------------------------------------------------------
+-- ADDON INFORMATION AND COMMANDS, AT THE RIGHT OF THE OPTIONS
+local COMMANDS = {
+    { "/SH", "Open or close this menu" },
+    { "/SH on", "Show the addon" },
+    { "/SH off", "Hide the addon" },
+    { "/SH reset", "Reset the position" },
+}
+
+local menuDivider = menu:CreateTexture(nil, "BORDER")
+menuDivider:SetPoint("TOPLEFT", menu, "TOPLEFT", OPTIONS_WIDTH, -44)
+menuDivider:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", OPTIONS_WIDTH, MENU_PADDING)
+menuDivider:SetWidth(1)
+menuDivider:SetColorTexture(1, 1, 1, 0.12)
+
+local function AddInfoText(text, size, offsetX, offsetY, color)
+    local line = CreateMenuText(menu, size)
+    line:SetPoint("TOPLEFT", menu, "TOPLEFT", OPTIONS_WIDTH + MENU_PADDING + offsetX, offsetY)
+    line:SetText(text)
+    if color then
+        line:SetTextColor(color[1], color[2], color[3])
+    end
+end
+
+-- READ A FIELD OF THE .TOC FILE
+local function GetAddonInfo(field)
+    local getMetadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    return getMetadata and getMetadata(ADDON_NAME, field) or "?"
+end
+
+AddInfoText("About", 12, 0, -44, MENU_ACCENT)
+AddInfoText("Ammo counter and target range", 11, 0, -62)
+AddInfoText("for Hunters on WoW Forever.", 11, 0, -76)
+AddInfoText("Version " .. GetAddonInfo("Version") .. "  -  By " .. GetAddonInfo("Author"), 11, 0, -94, ZONE_COLORS.out)
+
+AddInfoText("Commands", 12, 0, -120, MENU_ACCENT)
+for index, command in ipairs(COMMANDS) do
+    local offsetY = -122 - index * 16
+    AddInfoText(command[1], 11, 0, offsetY)
+    AddInfoText(command[2], 11, 80, offsetY, ZONE_COLORS.out)
+end
+AddInfoText("Shift + left click the icon to move it.", 11, 0, -206)
 
 -- SHOW THE CURRENT SETTINGS IN THE MENU
 local function RefreshMenu()

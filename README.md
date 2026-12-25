@@ -20,7 +20,7 @@ Shows your ammo count on the ammo icon. When you have a target, a panel opens to
 
 **Install:** copy the `SimpleHunter` folder into `Interface/AddOns/`, then restart the game or run `/reload`.
 
-**Options:** type `/SH` to open the menu. It sets the size of the whole interface (50% to 200%), the ammo count that triggers the low ammo alert (0 turns it off) and whether the addon is shown. Without a target, a sample one is displayed while the menu is open. Settings are saved.
+**Options:** type `/SH` to open the menu. It sets the size of the whole interface (50% to 200%), the ammo count that triggers the low ammo alert (0 turns it off) and whether the addon is shown. Without a target, a sample one is displayed while the menu is open. Settings are saved. The menu also shows the version, the author and the list of commands.
 
 **Commands:** `/SH` opens or closes the menu | `/SH on` | `/SH off` | `/SH reset` moves the frame back to its default position
 
@@ -42,7 +42,7 @@ Muestra tu munición sobre el ícono. Cuando tenés un target, se abre un panel 
 
 **Instalación:** copiá la carpeta `SimpleHunter` en `Interface/AddOns/`, y reiniciá el juego o usá `/reload`.
 
-**Opciones:** escribí `/SH` para abrir el menú. Ajusta el tamaño de toda la interfaz (50% a 200%), la cantidad de munición que activa el aviso de munición baja (0 lo apaga) y si el addon se muestra. Si no tenés un target, aparece uno de ejemplo mientras el menú está abierto. Los ajustes se guardan.
+**Opciones:** escribí `/SH` para abrir el menú. Ajusta el tamaño de toda la interfaz (50% a 200%), la cantidad de munición que activa el aviso de munición baja (0 lo apaga) y si el addon se muestra. Si no tenés un target, aparece uno de ejemplo mientras el menú está abierto. Los ajustes se guardan. El menú también muestra la versión, el autor y la lista de comandos.
 
 **Comandos:** `/SH` abre o cierra el menú | `/SH on` | `/SH off` | `/SH reset` devuelve el frame a su posición inicial
 
