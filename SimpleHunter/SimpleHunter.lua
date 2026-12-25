@@ -5,7 +5,7 @@
 local ADDON_NAME = "SimpleHunter"
 local LOW_AMMO_THRESHOLD = 400
 local UPDATE_INTERVAL = 0.5
-local TARGET_UPDATE_INTERVAL = 0.2
+local TARGET_UPDATE_INTERVAL = 0.1
 
 ------------------------------------------------------------------------------
 -- STATE COLORS AND LABELS
@@ -235,7 +235,8 @@ end
 
 ------------------------------------------------------------------------------
 -- TARGET RANGE
--- THE CLIENT NEVER GIVES THE EXACT DISTANCE TO AN ENEMY. IT ONLY ANSWERS
+-- THE EXACT DISTANCE NEEDS THE TARGET POSITION, WHICH THE CLIENT IS ONLY
+-- DOCUMENTED TO GIVE FOR GROUP MEMBERS. FOR ANY OTHER TARGET IT ONLY ANSWERS
 -- "IS THE TARGET WITHIN N YARDS?", SO THE DISTANCE IS SHOWN AS A BRACKET.
 
 -- CALL A CLIENT CHECK: true, false, OR nil WHEN IT GIVES NO USABLE ANSWER
@@ -345,6 +346,60 @@ local function GetTargetRange()
     return zone, low, high
 end
 
+-- GET UNIT POSITION, OR nil WHEN THE CLIENT DOES NOT GIVE IT
+local function GetPosition(unit)
+    if type(UnitPosition) ~= "function" then
+        return nil
+    end
+    local ok, y, x, _, mapID = pcall(UnitPosition, unit)
+    if not ok then
+        return nil
+    end
+    if type(issecretvalue) == "function" and (issecretvalue(y) or issecretvalue(x) or issecretvalue(mapID)) then
+        return nil
+    end
+    if type(y) ~= "number" or type(x) ~= "number" then
+        return nil
+    end
+    return y, x, mapID
+end
+
+-- FIND THE GROUP UNIT THAT IS THE CURRENT TARGET
+local function GetTargetGroupUnit()
+    if not Ask(UnitIsPlayer, "target") then
+        return nil
+    end
+    local isRaid = Ask(IsInRaid)
+    local prefix, count = isRaid and "raid" or "party", isRaid and 40 or 4
+    for index = 1, count do
+        if Ask(UnitIsUnit, prefix .. index, "target") then
+            return prefix .. index
+        end
+    end
+    return nil
+end
+
+-- GET EXACT DISTANCE IN YARDS, OR nil WHEN A POSITION IS MISSING
+local function GetExactDistance()
+    local playerY, playerX, playerMap = GetPosition("player")
+    if not playerY then
+        return nil
+    end
+
+    local targetY, targetX, targetMap = GetPosition("target")
+    if not targetY then
+        local groupUnit = GetTargetGroupUnit()
+        if groupUnit then
+            targetY, targetX, targetMap = GetPosition(groupUnit)
+        end
+    end
+    if not targetY or targetMap ~= playerMap then
+        return nil
+    end
+
+    return math.sqrt((targetY - playerY) ^ 2 + (targetX - playerX) ^ 2)
+end
+
 -- DISTANCE BRACKET AS TEXT
 local function FormatDistance(low, high)
     if high then
@@ -366,7 +421,8 @@ local function UpdateTarget()
 
     local text = UnitName("target") or "?"
     local zone, low, high = GetTargetRange()
-    local distance = FormatDistance(low, high)
+    local exact = GetExactDistance()
+    local distance = exact and ("%.1f yd"):format(exact) or FormatDistance(low, high)
     local color = ZONE_COLORS[zone or "unknown"]
 
     if zone then

@@ -14,7 +14,7 @@ Shows your ammo count and, above it, your target's name with a range state and i
 | `OUT OF RANGE` | Gray | Beyond shooting range |
 
 - States only show on targets you can attack.
-- The distance is a bracket such as `10-15 yd`, because the game does not give addons the exact distance to an enemy.
+- The distance is exact (`12.3 yd`) when the game gives the target's position, which is documented only for group members outdoors. Otherwise it is a bracket such as `10-15 yd`.
 - The count turns red when ammo is below 400.
 - Move the frame with **Shift + left click**.
 
@@ -34,7 +34,7 @@ Muestra tu munición y, arriba, el nombre del target con su estado de rango y su
 | `OUT OF RANGE` | Gris | Fuera del rango de disparo |
 
 - Los estados solo aparecen con objetivos que podés atacar.
-- La distancia es un rango, por ejemplo `10-15 yd`, porque el juego no les da a los addons la distancia exacta a un enemigo.
+- La distancia es exacta (`12.3 yd`) cuando el juego da la posición del target, algo documentado solo para miembros de tu grupo y al aire libre. Si no, es un rango, por ejemplo `10-15 yd`.
 - El contador se pone rojo cuando la munición baja de 400.
 - Mové el frame con **Shift + clic izquierdo**.
 
