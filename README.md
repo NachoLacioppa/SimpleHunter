@@ -15,7 +15,6 @@ Shows your ammo count on the ammo icon. When you have a target, a panel opens to
 
 - States only show on targets you can attack.
 - The distance is exact (`12.3 yd`) when the game gives the target's position, which is documented only for group members outdoors. Otherwise it is a bracket such as `10-15 yd`.
-- The needle at the right points to the target as you see it on screen: up is ahead when the camera is behind your character. It follows the target's nameplate, because the game does not give addons the position of enemies, so enemy nameplates must be on (`V` by default). Without a visible nameplate only a gray dot is left. The game's option to show off-screen nameplates may help with targets out of view.
 - The count and the icon border turn red when ammo is below 400 (adjustable in the menu).
 - Move the frame with **Shift + left click** on the icon. The target panel does not block clicks, and it stays hidden when there is no state or distance to show, such as with a friendly NPC.
 
@@ -38,7 +37,6 @@ Muestra tu munición sobre el ícono. Cuando tenés un target, se abre un panel 
 
 - Los estados solo aparecen con objetivos que podés atacar.
 - La distancia es exacta (`12.3 yd`) cuando el juego da la posición del target, algo documentado solo para miembros de tu grupo y al aire libre. Si no, es un rango, por ejemplo `10-15 yd`.
-- La aguja de la derecha apunta al target según cómo lo ves en pantalla: hacia arriba es adelante si la cámara está detrás de tu personaje. Sigue la placa de nombre del target, porque el juego no les da a los addons la posición de los enemigos, así que tenés que activar las placas de enemigos (por defecto con `V`). Si no hay una placa visible, queda solo un punto gris. La opción del juego para mostrar placas fuera de pantalla puede ayudar con los targets que no ves.
 - El contador y el borde del ícono se ponen rojos cuando la munición baja de 400 (se ajusta en el menú).
 - Mové el frame con **Shift + clic izquierdo** sobre el ícono. El panel del target no bloquea los clics, y queda oculto si no hay estado ni distancia para mostrar, por ejemplo con un NPC amistoso.
 

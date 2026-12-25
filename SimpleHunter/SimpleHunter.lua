@@ -22,7 +22,6 @@ local PANEL_GAP = 7
 local PADDING = 4
 local SEGMENT_HEIGHT = 5
 local SEGMENT_GAP = 2
-local NEEDLE_THICKNESS = 4
 
 ------------------------------------------------------------------------------
 -- STATE COLORS AND LABELS
@@ -80,7 +79,7 @@ ammoFrame:EnableMouse(true)
 ammoFrame:RegisterForDrag("LeftButton")
 ammoFrame:SetClampedToScreen(true)
 -- KEEP ROOM ON SCREEN FOR THE TARGET PANEL AT THE RIGHT OF THE ICON
-ammoFrame:SetClampRectInsets(-PADDING, 2 * PANEL_GAP + PANEL_WIDTH + ICON_SIZE + PADDING, PADDING, -PADDING)
+ammoFrame:SetClampRectInsets(-PADDING, PANEL_GAP + PANEL_WIDTH + PADDING, PADDING, -PADDING)
 
 ------------------------------------------------------------------------------
 -- BACKGROUND
@@ -155,70 +154,12 @@ local function UpdateZoneBar(currentZone)
     end
 end
 
-------------------------------------------------------------------------------
--- DIRECTION DIAL, AT THE RIGHT OF THE TARGET PANEL
--- ADDONS CANNOT READ WHERE AN ENEMY IS, NOR MEASURE ITS NAMEPLATE, BUT THEY CAN
--- ANCHOR TO IT. THE NEEDLE IS A LINE THAT REACHES THE NAMEPLATE, CUT BY THE DIAL.
-local dial = CreateFrame("Frame", nil, targetPanel)
-dial:SetSize(ICON_SIZE, ICON_SIZE)
-dial:SetPoint("LEFT", targetPanel, "RIGHT", PANEL_GAP, 0)
-dial:SetClipsChildren(true)
-
-local dialBackground = dial:CreateTexture(nil, "BACKGROUND")
-dialBackground:SetAllPoints(dial)
-dialBackground:SetColorTexture(1, 1, 1, 0.08)
-
--- ONLY CHILD FRAMES ARE CUT, SO THE NEEDLE GOES IN ONE
-local needleFrame = CreateFrame("Frame", nil, dial)
-needleFrame:SetAllPoints(dial)
-
-local needle = needleFrame:CreateLine(nil, "ARTWORK")
-needle:SetThickness(NEEDLE_THICKNESS)
-needle:SetStartPoint("CENTER", dial, 0, 0)
-needle:Hide()
-
-local dialHub = needleFrame:CreateTexture(nil, "OVERLAY")
-dialHub:SetSize(8, 8)
-dialHub:SetPoint("CENTER", dial, "CENTER", 0, 0)
-
--- POINT THE NEEDLE FROM THE CENTER OF THE SCREEN, WHERE THE CHARACTER IS, TO THE
--- NAMEPLATE. THE END IS SHIFTED AS MUCH AS THE DIAL IS AWAY FROM THAT CENTER.
-local function PointAtTargetNameplate()
-    local plate = C_NamePlate.GetNamePlateForUnit("target")
-    if not plate or plate:IsForbidden() then
-        return false
-    end
-    local dialX, dialY = dial:GetCenter()
-    local screenX, screenY = UIParent:GetCenter()
-    local ratio = UIParent:GetEffectiveScale() / dial:GetEffectiveScale()
-    needle:SetEndPoint("CENTER", plate, dialX - screenX * ratio, dialY - screenY * ratio)
-    return true
-end
-
--- UPDATE THE DIAL. WITHOUT A NAMEPLATE ONLY A GRAY DOT IS LEFT.
-local function UpdateDial(color, isSample)
-    local hasDirection
-    if isSample then
-        needle:SetEndPoint("CENTER", dial, 30, 60)
-        hasDirection = true
-    else
-        local ok, isPointing = pcall(PointAtTargetNameplate)
-        hasDirection = ok and isPointing
-    end
-    if not hasDirection then
-        color = ZONE_COLORS.out
-    end
-    needle:SetColorTexture(color[1], color[2], color[3], 1)
-    needle:SetShown(hasDirection)
-    dialHub:SetColorTexture(color[1], color[2], color[3], 1)
-end
-
 -- SHOW OR HIDE THE PANEL. THE BACKGROUND SHRINKS TO THE ICON WITHOUT IT.
 local function ShowTargetPanel(show)
     background:ClearAllPoints()
     background:SetPoint("TOPLEFT", ammoFrame, "TOPLEFT", -PADDING, PADDING)
     if show then
-        background:SetPoint("BOTTOMRIGHT", dial, "BOTTOMRIGHT", PADDING, -PADDING)
+        background:SetPoint("BOTTOMRIGHT", targetPanel, "BOTTOMRIGHT", PADDING, -PADDING)
         targetPanel:Show()
     else
         background:SetPoint("BOTTOMRIGHT", ammoFrame, "BOTTOMRIGHT", PADDING, -PADDING)
@@ -588,14 +529,13 @@ local function FormatDistance(low, high)
 end
 
 -- FILL AND SHOW THE TARGET PANEL
-local function DrawTarget(name, zone, distance, isSample)
+local function DrawTarget(name, zone, distance)
     local color = ZONE_COLORS[zone or "unknown"]
     nameText:SetText(name)
     zoneText:SetText(zone and ZONE_LABELS[zone] or "")
     zoneText:SetTextColor(color[1], color[2], color[3])
     distanceText:SetText(distance or "")
     UpdateZoneBar(zone)
-    UpdateDial(color, isSample)
     ShowTargetPanel(true)
 end
 
@@ -606,7 +546,7 @@ local function UpdateTarget()
     if not UnitExists("target") then
         if isMenuOpen then
             -- SAMPLE TARGET, SO THE FULL SIZE CAN BE SEEN WHILE ADJUSTING IT
-            DrawTarget("Sample target", "ranged", "20-25 yd", true)
+            DrawTarget("Sample target", "ranged", "20-25 yd")
         else
             ShowTargetPanel(false)
         end
@@ -908,19 +848,11 @@ eventFrame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 eventFrame:RegisterEvent("BAG_UPDATE")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
-eventFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
-eventFrame:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 pcall(eventFrame.RegisterEvent, eventFrame, "PLAYER_SWING")
 
 eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "PLAYER_TARGET_CHANGED" then
         lastSwingTime = nil
-        UpdateTarget()
-        return
-    end
-
-    -- NAMEPLATES ARE REUSED, SO THE NEEDLE MUST CHANGE PLATE AT ONCE
-    if event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
         UpdateTarget()
         return
     end
