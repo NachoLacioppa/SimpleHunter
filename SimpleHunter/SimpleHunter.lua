@@ -11,7 +11,8 @@ local TARGET_UPDATE_INTERVAL = 0.1
 -- LAYOUT
 local FONT = "Fonts\\FRIZQT__.TTF"
 local ICON_SIZE = 42
-local PANEL_WIDTH = 176
+local COUNT_STRIP_HEIGHT = 18
+local PANEL_WIDTH = 200
 local PANEL_GAP = 7
 local PADDING = 4
 local SEGMENT_HEIGHT = 5
@@ -88,10 +89,16 @@ ammoIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 ammoIcon:SetTexture("Interface/Icons/INV_Misc_QuestionMark")
 
 ------------------------------------------------------------------------------
--- COUNTER, OVER THE BOTTOM OF THE ICON
+-- COUNTER, ON A DARK STRIP SO THE ICON ART DOES NOT SHOW BEHIND THE DIGITS
+local countStrip = ammoFrame:CreateTexture(nil, "ARTWORK", nil, 1)
+countStrip:SetPoint("BOTTOMLEFT", ammoFrame, "BOTTOMLEFT", 0, 0)
+countStrip:SetPoint("BOTTOMRIGHT", ammoFrame, "BOTTOMRIGHT", 0, 0)
+countStrip:SetHeight(COUNT_STRIP_HEIGHT)
+countStrip:SetColorTexture(0, 0, 0, 1)
+
 local ammoCountText = ammoFrame:CreateFontString(nil, "OVERLAY")
 ammoCountText:SetFont(FONT, 15, "OUTLINE")
-ammoCountText:SetPoint("BOTTOM", ammoFrame, "BOTTOM", 0, 3)
+ammoCountText:SetPoint("BOTTOM", ammoFrame, "BOTTOM", 0, 2)
 ammoCountText:SetText("...")
 
 ------------------------------------------------------------------------------
@@ -291,7 +298,7 @@ local function UpdateAmmo()
     ammoCountText:SetText(tostring(ammoCount))
 
     if ammoCount < LOW_AMMO_THRESHOLD then
-        ammoCountText:SetTextColor(1, 0, 0)
+        ammoCountText:SetTextColor(1, 0.3, 0.25)
         SetBorderColor(1, 0, 0)
         ShowBorder(true)
     else
