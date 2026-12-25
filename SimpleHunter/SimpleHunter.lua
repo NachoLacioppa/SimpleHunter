@@ -40,17 +40,6 @@ local ZONE_LABELS = {
 }
 -- ZONES IN THE ORDER THEY ARE CROSSED WHEN WALKING AWAY FROM THE TARGET
 local ZONE_ORDER = { "melee", "deadzone", "ranged", "out" }
--- CAN THE TARGET BE SEEN TO ATTACK IT?
-local SIGHT_LABELS = {
-    visible = "IN SIGHT",
-    blocked = "NO SIGHT",
-    facing = "NOT FACING",
-}
-local SIGHT_COLORS = {
-    visible = { 0.25, 0.9, 0.35 },
-    blocked = { 1, 0.35, 0.25 },
-    facing = { 1, 0.75, 0.2 },
-}
 
 ------------------------------------------------------------------------------
 -- RANGE CHECKS
@@ -126,13 +115,10 @@ targetPanel:SetPoint("LEFT", ammoFrame, "RIGHT", PANEL_GAP, 0)
 local nameText = targetPanel:CreateFontString(nil, "OVERLAY")
 nameText:SetFont(FONT, 11, "OUTLINE")
 nameText:SetPoint("TOPLEFT", targetPanel, "TOPLEFT", 0, 0)
+nameText:SetWidth(PANEL_WIDTH)
 nameText:SetJustifyH("LEFT")
 nameText:SetWordWrap(false)
 nameText:SetTextColor(0.9, 0.9, 0.9)
-
-local sightText = targetPanel:CreateFontString(nil, "OVERLAY")
-sightText:SetFont(FONT, 11, "OUTLINE")
-sightText:SetPoint("TOPRIGHT", targetPanel, "TOPRIGHT", 0, 0)
 
 local zoneText = targetPanel:CreateFontString(nil, "OVERLAY")
 zoneText:SetFont(FONT, 15, "OUTLINE")
@@ -532,117 +518,6 @@ local function GetExactDistance()
     return math.sqrt((targetY - playerY) ^ 2 + (targetX - playerX) ^ 2)
 end
 
-------------------------------------------------------------------------------
--- LINE OF SIGHT
--- THE CLIENT HAS NO "IS THE TARGET IN SIGHT?" CHECK, SO IT IS WORKED OUT FROM:
--- 1. THE ERROR SHOWN WHEN AN ATTACK FAILS (NO LINE OF SIGHT, WRONG FACING).
--- 2. THE TARGET NAMEPLATE, WHICH THE CLIENT DIMS WHEN SOMETHING BLOCKS THE VIEW.
--- 3. AN AUTO SHOT THAT WAS JUST FIRED, WHICH NEEDS A CLEAR VIEW.
-local SIGHT_HOLD = 3
-local NAMEPLATE_SETTLE = 0.2
-
--- ERROR TEXTS IN THE LANGUAGE OF THE CLIENT
-local SIGHT_ERRORS = {}
-for sight, names in pairs({
-    blocked = { "SPELL_FAILED_LINE_OF_SIGHT" },
-    facing = { "SPELL_FAILED_UNIT_NOT_INFRONT", "ERR_BADATTACKFACING" },
-}) do
-    for _, name in ipairs(names) do
-        if type(_G[name]) == "string" then
-            SIGHT_ERRORS[_G[name]] = sight
-        end
-    end
-end
-
-local attackError, attackErrorTime, lastShotTime
-local plateReading, plateReadingTime
--- FALSE AFTER AN ATTACK FAILED FOR LACK OF SIGHT WHILE THE NAMEPLATE LOOKED CLEAR
-local isClearPlateTrusted = true
-
-local function ResetSight()
-    attackError, attackErrorTime, lastShotTime = nil, nil, nil
-    plateReading, plateReadingTime = nil, nil
-end
-
--- READ THE TARGET NAMEPLATE: "visible", "blocked", OR nil WITHOUT A USABLE ANSWER
-local function ReadTargetNameplate()
-    local dimming = tonumber(GetCVar("nameplateOccludedAlphaMult"))
-    if not dimming or dimming > 0.9 then
-        return nil
-    end
-    local plate = C_NamePlate.GetNamePlateForUnit("target")
-    if not plate or plate:IsForbidden() then
-        return nil
-    end
-    local alpha = plate:GetAlpha()
-    if type(issecretvalue) == "function" and issecretvalue(alpha) then
-        return nil
-    end
-    local fullAlpha = tonumber(GetCVar("nameplateSelectedAlpha")) or 1
-    return alpha < fullAlpha * (1 + dimming) / 2 and "blocked" or "visible"
-end
-
--- NAMEPLATES FADE IN AND OUT, SO A READING COUNTS ONCE IT HAS STAYED THE SAME
-local function GetNameplateSight()
-    local ok, reading = pcall(ReadTargetNameplate)
-    reading = ok and reading or nil
-    if reading ~= plateReading then
-        plateReading, plateReadingTime = reading, GetTime()
-    end
-    if not reading or GetTime() - plateReadingTime < NAMEPLATE_SETTLE then
-        return nil
-    end
-    if reading == "blocked" then
-        isClearPlateTrusted = true
-    elseif not isClearPlateTrusted then
-        return nil
-    end
-    return reading
-end
-
--- GET "visible", "blocked", "facing", OR nil WHEN UNKNOWN
-local function GetTargetSight()
-    if not Ask(UnitCanAttack, "player", "target") or Ask(UnitIsDead, "target") then
-        return nil
-    end
-    local plateSight = GetNameplateSight()
-    local now = GetTime()
-    if attackError and now - attackErrorTime < SIGHT_HOLD then
-        return attackError
-    end
-    if plateSight then
-        return plateSight
-    end
-    if lastShotTime and now - lastShotTime < SIGHT_HOLD then
-        return "visible"
-    end
-    return nil
-end
-
--- REMEMBER WHY AN ATTACK FAILED
-local function OnAttackError(message)
-    if type(issecretvalue) == "function" and issecretvalue(message) then
-        return
-    end
-    local sight = message and SIGHT_ERRORS[message]
-    if sight then
-        attackError, attackErrorTime, lastShotTime = sight, GetTime(), nil
-        if sight == "blocked" and plateReading == "visible" then
-            isClearPlateTrusted = false
-        end
-    end
-end
-
--- AN AUTO SHOT WAS FIRED, SO THE LAST ERROR NO LONGER APPLIES
-local function OnPlayerSpell(spellID)
-    if type(issecretvalue) == "function" and issecretvalue(spellID) then
-        return
-    end
-    if spellID == SPELL_AUTOSHOT then
-        attackError, attackErrorTime, lastShotTime = nil, nil, GetTime()
-    end
-end
-
 -- DISTANCE BRACKET AS TEXT
 local function FormatDistance(low, high)
     if high then
@@ -654,18 +529,12 @@ local function FormatDistance(low, high)
 end
 
 -- FILL AND SHOW THE TARGET PANEL
-local function DrawTarget(name, zone, distance, sight)
+local function DrawTarget(name, zone, distance)
     local color = ZONE_COLORS[zone or "unknown"]
     nameText:SetText(name)
     zoneText:SetText(zone and ZONE_LABELS[zone] or "")
     zoneText:SetTextColor(color[1], color[2], color[3])
     distanceText:SetText(distance or "")
-    sightText:SetText(sight and SIGHT_LABELS[sight] or "")
-    if sight then
-        sightText:SetTextColor(unpack(SIGHT_COLORS[sight]))
-    end
-    -- A LONG NAME IS CUT BEFORE IT REACHES THE SIGHT TEXT
-    nameText:SetWidth(PANEL_WIDTH - (sight and sightText:GetStringWidth() + 6 or 0))
     UpdateZoneBar(zone)
     ShowTargetPanel(true)
 end
@@ -677,7 +546,7 @@ local function UpdateTarget()
     if not UnitExists("target") then
         if isMenuOpen then
             -- SAMPLE TARGET, SO THE FULL SIZE CAN BE SEEN WHILE ADJUSTING IT
-            DrawTarget("Sample target", "ranged", "20-25 yd", "visible")
+            DrawTarget("Sample target", "ranged", "20-25 yd")
         else
             ShowTargetPanel(false)
         end
@@ -687,14 +556,13 @@ local function UpdateTarget()
     local zone, low, high = GetTargetRange()
     local exact = GetExactDistance()
     local distance = exact and ("%.1f yd"):format(exact) or FormatDistance(low, high)
-    local sight = GetTargetSight()
     -- NOTHING USEFUL TO SHOW, SUCH AS A FRIENDLY NPC OR A DEAD TARGET
-    if not zone and not distance and not sight then
+    if not zone and not distance then
         ShowTargetPanel(false)
         return
     end
 
-    DrawTarget(UnitName("target") or "?", zone, distance, sight)
+    DrawTarget(UnitName("target") or "?", zone, distance)
 end
 
 ------------------------------------------------------------------------------
@@ -980,25 +848,12 @@ eventFrame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 eventFrame:RegisterEvent("BAG_UPDATE")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
-eventFrame:RegisterEvent("UI_ERROR_MESSAGE")
-eventFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 pcall(eventFrame.RegisterEvent, eventFrame, "PLAYER_SWING")
 
-eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
+eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "PLAYER_TARGET_CHANGED" then
         lastSwingTime = nil
-        ResetSight()
         UpdateTarget()
-        return
-    end
-
-    if event == "UI_ERROR_MESSAGE" then
-        OnAttackError(arg2)
-        return
-    end
-
-    if event == "UNIT_SPELLCAST_SUCCEEDED" then
-        OnPlayerSpell(arg3)
         return
     end
 
