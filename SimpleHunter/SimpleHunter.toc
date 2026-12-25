@@ -2,7 +2,7 @@
 ## Title: SimpleHunter
 ## Notes: Basic Addon for hunters.
 ## Author: N4chen
-## Version: 1.1-Forever
+## Version: 1.2-Forever
 ## SavedVariables: AmmoCounterDB
 
 SimpleHunter.lua
