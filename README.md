@@ -15,6 +15,7 @@ Shows your ammo count on the ammo icon. When you have a target, a panel opens to
 
 - States only show on targets you can attack.
 - The distance is exact (`12.3 yd`) when the game gives the target's position, which is documented only for group members outdoors. Otherwise it is a bracket such as `10-15 yd`.
+- The top right corner tells whether you can see the target to attack it: `IN SIGHT`, `NO SIGHT` (something is in the way) or `NOT FACING` (turn around). The game has no direct check for this, so it is worked out from the target's nameplate (turn enemy nameplates on, `V` by default) and from the error of a failed attack, shown for 3 seconds. `NOT FACING` only appears after a failed attack. Nothing is shown when it is unknown.
 - The count and the icon border turn red when ammo is below 400 (adjustable in the menu).
 - Move the frame with **Shift + left click** on the icon. The target panel does not block clicks, and it stays hidden when there is no state or distance to show, such as with a friendly NPC.
 
@@ -37,6 +38,7 @@ Muestra tu munición sobre el ícono. Cuando tenés un target, se abre un panel 
 
 - Los estados solo aparecen con objetivos que podés atacar.
 - La distancia es exacta (`12.3 yd`) cuando el juego da la posición del target, algo documentado solo para miembros de tu grupo y al aire libre. Si no, es un rango, por ejemplo `10-15 yd`.
+- La esquina superior derecha indica si ves al target para atacarlo: `IN SIGHT` (a la vista), `NO SIGHT` (algo lo tapa) o `NOT FACING` (no estás mirando hacia él). El juego no tiene una consulta directa para esto, así que se deduce de la placa de nombre del target (activá las de enemigos, por defecto con `V`) y del error de un ataque fallido, que se muestra 3 segundos. `NOT FACING` solo aparece después de un ataque fallido. Si no se sabe, no se muestra nada.
 - El contador y el borde del ícono se ponen rojos cuando la munición baja de 400 (se ajusta en el menú).
 - Mové el frame con **Shift + clic izquierdo** sobre el ícono. El panel del target no bloquea los clics, y queda oculto si no hay estado ni distancia para mostrar, por ejemplo con un NPC amistoso.
 
